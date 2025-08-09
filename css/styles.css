@@ -1,0 +1,122 @@
+/* Reset y base */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Segoe UI', 'Roboto', Arial, sans-serif;
+  background: linear-gradient(120deg, #e3f0ff 0%, #f5faff 100%);
+  min-height: 100vh;
+  color: #1a237e;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* Contenedor del login */
+.login-container {
+  background: #fff;
+  padding: 2.5rem 2rem 2rem 2rem;
+  border-radius: 18px;
+  box-shadow: 0 6px 24px rgba(25,118,210,0.13);
+  width: 100%;
+  max-width: 400px;
+  margin: 40px auto;
+}
+
+/* Contenedor del logo */
+.logo-container {
+  text-align: center;
+  margin-bottom: 2rem;
+}
+
+.logo-image {
+  max-width: 200px;
+  height: auto;
+}
+
+.login-container h1 {
+  text-align: center;
+  color: #1976d2;
+  margin-bottom: 2rem;
+  font-size: 2em;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+/* Formulario */
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.form-group label {
+  color: #1976d2;
+  font-size: 1em;
+  font-weight: 600;
+}
+
+.form-group input {
+  padding: 1rem;
+  border: 1.5px solid #90caf9;
+  border-radius: 8px;
+  font-size: 1.08em;
+  background: #f5faff;
+  transition: border 0.2s, box-shadow 0.2s;
+}
+
+.form-group input:focus {
+  outline: none;
+  border-color: #1976d2;
+  box-shadow: 0 0 0 2px #bbdefb;
+}
+
+/* Botón de login */
+.btn-login {
+  background: linear-gradient(90deg, #1976d2 70%, #42a5f5 100%);
+  color: white;
+  padding: 1rem;
+  border: none;
+  border-radius: 8px;
+  font-size: 1.1em;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.2s;
+  box-shadow: 0 2px 8px rgba(25,118,210,0.10);
+}
+
+.btn-login:hover {
+  background: linear-gradient(90deg, #1565c0 70%, #64b5f6 100%);
+  transform: translateY(-2px) scale(1.03);
+}
+
+/* Mensaje de error */
+.error-message {
+  color: #d32f2f;
+  text-align: center;
+  margin-top: 1rem;
+  display: none;
+  font-size: 1em;
+  font-weight: 600;
+}
+
+/* Responsive */
+@media (max-width: 500px) {
+  .login-container {
+    padding: 1.2rem 0.5rem 1rem 0.5rem;
+    max-width: 98vw;
+  }
+  
+  .logo-image {
+    max-width: 150px;
+  }
+} 

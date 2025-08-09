@@ -1,0 +1,535 @@
+<!doctype html>
+
+<html>
+  <head>
+    <meta charset="utf-8" />
+
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' data: https://isima-api-production.up.railway.app http://localhost:8000 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; media-src *; img-src 'self' data: content:;"
+    />
+    <meta name="format-detection" content="telephone=no" />
+    <meta name="msapplication-tap-highlight" content="no" />
+    <meta
+      name="viewport"
+      content="initial-scale=1, width=device-width, viewport-fit=cover"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="stylesheet" href="./css/index.css" />
+    <!-- Font Awesome local para íconos -->
+    <link rel="stylesheet" href="./css/all.min.css" />
+    <title>ISIMA - Aplicación Móvil</title>
+    <style>
+      /* Ocultar el contenido principal por defecto */
+      .container {
+        display: none;
+        /* Añadir padding superior para dejar espacio a la navbar */
+        padding-top: 80px; /* Ajusta este valor si tu navbar tiene otra altura */
+      }
+
+      /* Estilos del menú */
+      .menu {
+          list-style: none;
+          padding: 0;
+          margin: 20px 0; /* Ajustar margen superior/inferior */
+      }
+
+      .menu li {
+          margin-bottom: 10px;
+      }
+
+      .menu a {
+          display: block;
+          padding: 10px;
+          background-color: #007bff;
+          color: white;
+          text-decoration: none;
+          border-radius: 5px;
+          text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <script src="./services/auth.service.js"></script>
+    
+    <div id="navbar"></div>
+    <div class="container">
+      <div id="content">
+        <!-- Aquí se mostrarán los recuadros de materias y docentes -->
+        <div id="classroom-cards" style="margin-top: 20px;"></div>
+      </div>
+    </div>
+    
+    <script src="cordova.js"></script>
+    <script src="cordova_plugins.js"></script>
+    <script src="./navigation/navbar.js"></script>
+
+    <script>
+      // Verificar si el usuario está autenticado al cargar la página
+      if (!window.authService || !window.authService.isAuthenticated()) {
+        // Si no está autenticado, redirigir a la página de login sin mantener en historial
+        window.location.replace('./auth/login.html');
+      } else {
+        // Si está autenticado, mostrar el contenido principal
+        document.querySelector('.container').style.display = 'block';
+      }
+
+      // Función para obtener y mostrar los grupos del alumno
+      async function cargarGruposAlumno() {
+        const API_URL = 'https://isima-api-production.up.railway.app';
+        const accessToken = localStorage.getItem('access_token');
+        
+        if (!accessToken) {
+          document.getElementById('classroom-cards').innerHTML = '<p style="color:red;">No hay token de autenticación. Por favor, inicia sesión nuevamente.</p>';
+          return;
+        }
+        
+        try {
+          const response = await fetch(`${API_URL}/alumnos/materias-docentes-grupos`, {
+            headers: {
+              'Authorization': `Bearer ${accessToken}`
+            }
+          });
+          
+          if (response.status === 401) {
+            // Token expirado o inválido
+            localStorage.removeItem('access_token');
+            window.location.replace('./auth/login.html');
+            return;
+          }
+          
+          if (!response.ok) {
+            throw new Error(`Error ${response.status}: ${response.statusText}`);
+          }
+          
+          const grupos = await response.json();
+          mostrarGrupos(grupos);
+        } catch (err) {
+          console.error('Error cargando grupos:', err);
+          document.getElementById('classroom-cards').innerHTML = `
+            <div style="text-align: center; padding: 20px;">
+              <p style="color:red; margin-bottom: 10px;">Error al cargar las clases:</p>
+              <p style="color:#666; font-size: 0.9em;">${err.message}</p>
+              <button onclick="window.location.reload()" style="background: #1976d2; color: white; border: none; padding: 10px 20px; border-radius: 8px; margin-top: 10px; cursor: pointer;">Reintentar</button>
+            </div>
+          `;
+        }
+      }
+
+      // Función para mostrar los recuadros tipo classroom
+      function mostrarGrupos(grupos) {
+        if (!grupos || grupos.length === 0) {
+          document.getElementById('classroom-cards').innerHTML = '<p>No tienes clases registradas.</p>';
+          return;
+        }
+        // Agrupar por grupo_id para mostrar varias materias por grupo
+        const gruposMap = {};
+        grupos.forEach(g => {
+          if (!gruposMap[g.grupo_id]) {
+            gruposMap[g.grupo_id] = {
+              nombre_grupo: g.nombre_grupo,
+              materias: []
+            };
+          }
+          gruposMap[g.grupo_id].materias.push({ materia: g.materia, docente: g.docente });
+        });
+        const cardsHtml = Object.values(gruposMap).map(grupo => 
+          grupo.materias.map(m => `
+            <div style="background: #fff; border-radius: 18px; box-shadow: 0 8px 32px rgba(25,118,210,0.15); margin-bottom: 16px; max-width: 400px; margin-left: auto; margin-right: auto; overflow: hidden;">
+              <!-- Header azul -->
+              <div style="background: linear-gradient(135deg, #1976d2 0%, #42a5f5 100%); padding: 24px 28px 20px 28px; position: relative;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                  <div style="flex: 1;">
+                    <div style="font-size: 1.5em; color: #fff; font-weight: 700; margin-bottom: 4px; letter-spacing: 0.5px;">${m.materia}</div>
+                    <div style="font-size: 1.1em; color: #e3f2fd; font-weight: 500;">Materia</div>
+                  </div>
+                  <div style="display: flex; gap: 8px; margin-left: 16px;">
+                    <div style="width: 32px; height: 32px; background: rgba(255,255,255,0.2); border-radius: 8px; display: flex; align-items: center; justify-content: center;">
+                      <i class="fas fa-book" style="color: #fff; font-size: 0.9em;"></i>
+                    </div>
+                    <div style="width: 32px; height: 32px; background: rgba(255,255,255,0.2); border-radius: 8px; display: flex; align-items: center; justify-content: center;">
+                      <i class="fas fa-user-graduate" style="color: #fff; font-size: 0.9em;"></i>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <!-- Contenido blanco -->
+              <div style="padding: 24px 28px; background: #fff;">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                  <div style="width: 40px; height: 40px; background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%); border-radius: 50%; display: flex; align-items: center; justify-content: center;">
+                    <i class="fas fa-chalkboard-teacher" style="color: #1976d2; font-size: 1.1em;"></i>
+                  </div>
+                  <div>
+                    <div style="font-size: 0.9em; color: #666; font-weight: 500;">Docente</div>
+                    <div style="font-size: 1.05em; color: #1976d2; font-weight: 600;">${m.docente}</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `).join('')
+        ).join('');
+        document.getElementById('classroom-cards').innerHTML = cardsHtml;
+      }
+
+      // Llamar a cargarGruposAlumno al cargar la página y después de unirse a una clase
+      document.addEventListener('DOMContentLoaded', function() {
+        cargarGruposAlumno();
+        const addClassLink = document.getElementById('add-class-link');
+        const addClassModal = document.getElementById('add-class-modal');
+        const closeModalButton = document.getElementById('close-modal');
+        const classCodeInput = document.getElementById('class-code-input');
+        const submitClassCodeButton = document.getElementById('submit-class-code'); // Botón de Unirse a Clase
+        const API_URL = 'https://isima-api-production.up.railway.app';
+
+        // Función para mostrar el modal
+        function openModal() {
+            addClassModal.style.display = 'flex'; // Usamos flex para centrar el contenido
+        }
+
+        // Función para ocultar el modal
+        function closeModal() {
+            addClassModal.style.display = 'none';
+            classCodeInput.value = ''; // Limpiar el input al cerrar
+        }
+
+        // Función para unirse a la clase
+        async function joinClass() {
+            const codigo = classCodeInput.value.trim();
+            if (!codigo) {
+                alert('Por favor, ingresa un código de clase.');
+                return;
+            }
+
+            const accessToken = localStorage.getItem('access_token'); // Obtener el token
+            if (!accessToken) {
+                alert('No estás autenticado. Por favor, inicia sesión.');
+                window.location.replace('./auth/login.html');
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/alumnos/join-class`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${accessToken}` // Enviar el token
+                    },
+                    body: JSON.stringify({ codigo: codigo })
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.message || 'Error al unirse a la clase.');
+                }
+
+                const grupoInfo = await response.json();
+                alert(`Te has unido a la clase: ${grupoInfo.nombre}`); // Mostrar mensaje de éxito
+                closeModal(); // Cerrar modal
+                cargarGruposAlumno(); // <--- Recargar los grupos
+                // TODO: Aquí deberías actualizar la UI para mostrar la nueva clase (el "cuadrito")
+                // Por ahora, solo cerramos el modal.
+
+            } catch (error) {
+                console.error('Error al unirse a la clase:', error);
+                alert(`Error: ${error.message}`); // Mostrar mensaje de error
+            }
+        }
+
+        // Abrir modal al hacer clic en "Agregar Clase"
+        if (addClassLink) {
+            addClassLink.addEventListener('click', function(event) {
+                event.preventDefault(); // Prevenir el comportamiento por defecto del enlace
+                openModal();
+            });
+        }
+
+        // Cerrar modal al hacer clic en el botón Cancelar
+        if (closeModalButton) {
+            closeModalButton.addEventListener('click', function() {
+                closeModal();
+            });
+        }
+
+        // Cerrar modal al hacer clic fuera del contenido del modal (opcional)
+        addClassModal.addEventListener('click', function(event) {
+            if (event.target === addClassModal) {
+                closeModal();
+            }
+        });
+
+        // Unirse a clase al hacer clic en el botón Unirse a Clase
+        if (submitClassCodeButton) {
+            submitClassCodeButton.addEventListener('click', function() {
+                joinClass();
+            });
+        }
+
+        // Permitir unirse a clase presionando Enter en el input (opcional)
+        classCodeInput.addEventListener('keypress', function(event) {
+            if (event.key === 'Enter') {
+                event.preventDefault(); // Prevenir el envío del formulario si estuviera en uno
+                joinClass();
+            }
+        });
+
+        // Modal de eventos/buzón
+        const eventosModal = document.getElementById('eventos-modal');
+        const closeEventosModal = document.getElementById('close-eventos-modal');
+        const eventosList = document.getElementById('eventos-list');
+        const calendarLink = document.getElementById('calendar-link');
+
+        async function cargarEventosBuzon() {
+          const API_URL = 'https://isima-api-production.up.railway.app';
+          const accessToken = localStorage.getItem('access_token');
+          if (!accessToken) return;
+          try {
+            const response = await fetch(`${API_URL}/calendario/buzon`, {
+              headers: { 'Authorization': `Bearer ${accessToken}` }
+            });
+            if (!response.ok) throw new Error('No se pudieron obtener los eventos');
+            const eventos = await response.json();
+            mostrarEventosBuzon(eventos);
+          } catch (err) {
+            eventosList.innerHTML = '<p style="color:red;">No se pudieron cargar los eventos.</p>';
+          }
+        }
+
+        function mostrarEventosBuzon(eventos) {
+          if (!eventos || eventos.length === 0) {
+            eventosList.innerHTML = '<p style="text-align:center; color:#888;">No tienes eventos en tu buzón.</p>';
+            return;
+          }
+          eventosList.innerHTML = eventos.map(ev => `
+            <div style="background:${ev.prioridad ? '#fff3e0' : '#f5faff'}; border-radius:12px; box-shadow:0 2px 10px rgba(25,118,210,0.08); padding:20px 18px 16px 18px; margin-bottom:22px; border-left:6px solid ${ev.prioridad ? '#ff9800' : '#1976d2'}; position:relative;">
+              ${ev.prioridad ? '<span style=\'position:absolute; top:12px; right:18px; color:#ff9800; font-weight:700; font-size:1.1em;\'><i class=\'fas fa-bell\'></i> Prioridad</span>' : ''}
+              <div style="font-size:1.18em; color:#1976d2; font-weight:700; margin-bottom:6px;">${ev.titulo}</div>
+              <div style="color:#333; margin-bottom:8px;">${ev.descripcion || ''}</div>
+              ${ev.actividad ? `<div style='margin-bottom:8px;'><span style='color:#1976d2; font-weight:600;'>Actividad:</span> ${ev.actividad.titulo} <br><span style='color:#888;'>${ev.actividad.descripcion || ''}</span></div>` : ''}
+              <div style="color:#444; font-size:0.98em; margin-bottom:4px;"><strong>Fecha:</strong> ${ev.fecha_inicio} ${ev.hora_inicio ? ' - ' + ev.hora_inicio : ''}</div>
+              ${ev.fecha_fin && ev.fecha_fin !== ev.fecha_inicio ? `<div style='color:#444; font-size:0.98em;'><strong>Hasta:</strong> ${ev.fecha_fin} ${ev.hora_fin ? ' - ' + ev.hora_fin : ''}</div>` : ''}
+            </div>
+          `).join('');
+        }
+
+        // Abrir modal al hacer clic en el ícono de calendario
+        if (calendarLink) {
+          calendarLink.addEventListener('click', function(event) {
+            event.preventDefault();
+            eventosModal.style.display = 'flex';
+            cargarEventosBuzon();
+          });
+        }
+        // Cerrar modal
+        if (closeEventosModal) {
+          closeEventosModal.addEventListener('click', function() {
+            eventosModal.style.display = 'none';
+          });
+        }
+
+        // Modal de horario semanal
+        const scheduleModal = document.getElementById('schedule-modal');
+        const closeScheduleModal = document.getElementById('close-schedule-modal');
+        const scheduleContent = document.getElementById('schedule-content');
+        const scheduleLink = document.getElementById('schedule-link');
+
+        async function cargarHorarioSemanal() {
+          const API_URL = 'https://isima-api-production.up.railway.app';
+          const accessToken = localStorage.getItem('access_token');
+          if (!accessToken) return;
+          try {
+            const response = await fetch(`${API_URL}/horarios/horario-grupo-alumno`, {
+              headers: { 'Authorization': `Bearer ${accessToken}` }
+            });
+            if (!response.ok) throw new Error('No se pudo obtener el horario');
+            const data = await response.json();
+            mostrarHorarioSemanal(data);
+          } catch (err) {
+            scheduleContent.innerHTML = '<p style="color:red;">No se pudo cargar el horario.</p>';
+          }
+        }
+
+        function mostrarHorarioSemanal(data) {
+          if (!data.horario || Object.keys(data.horario).length === 0) {
+            scheduleContent.innerHTML = `<p style="text-align:center; color:#888;">${data.mensaje || 'No hay horario disponible.'}</p>`;
+            return;
+          }
+
+          const diasSemana = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
+          const horasUnicas = [...new Set(data.slots.map(slot => `${slot.horaInicio} - ${slot.horaFin}`))].sort();
+
+          let html = `
+            <div style="margin-bottom: 20px; text-align: center;">
+              <h3 style="color: #1976d2; margin: 0;">Grupo: ${data.grupo}</h3>
+            </div>
+            <div style="overflow-x: auto;">
+              <table style="width: 100%; border-collapse: collapse; background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                <thead>
+                  <tr style="background: linear-gradient(90deg, #1976d2 70%, #42a5f5 100%); color: white;">
+                    <th style="padding: 15px; text-align: center; border: 1px solid #e0e7ef; font-weight: 600;">Hora</th>
+                    ${diasSemana.map(dia => `<th style="padding: 15px; text-align: center; border: 1px solid #e0e7ef; font-weight: 600;">${dia.toUpperCase()}</th>`).join('')}
+                  </tr>
+                </thead>
+                <tbody>
+          `;
+
+          horasUnicas.forEach(hora => {
+            html += '<tr>';
+            html += `<td style="padding: 12px; text-align: center; border: 1px solid #e0e7ef; background: #f5faff; font-weight: 600; color: #1976d2;">${hora}</td>`;
+            
+            diasSemana.forEach(dia => {
+              const slot = data.horario[dia]?.find(s => `${s.horaInicio} - ${s.horaFin}` === hora);
+              if (slot) {
+                html += `
+                  <td style="padding: 12px; border: 1px solid #e0e7ef; background: #f9fbff;">
+                    <div style="font-weight: 600; color: #1976d2; margin-bottom: 4px;">${slot.materia || 'Sin asignar'}</div>
+                    <div style="font-size: 0.9em; color: #666; margin-bottom: 2px;">Salón: ${slot.salonNombre || 'N/A'}</div>
+                    <div style="font-size: 0.9em; color: #666;">Docente: ${slot.docenteNombre || 'N/A'}</div>
+                  </td>
+                `;
+              } else {
+                html += `<td style="padding: 12px; border: 1px solid #e0e7ef; background: #f9fbff;"></td>`;
+              }
+            });
+            html += '</tr>';
+          });
+
+          html += `
+                </tbody>
+              </table>
+            </div>
+          `;
+
+          scheduleContent.innerHTML = html;
+        }
+
+        // Abrir modal al hacer clic en el ícono de horario
+        if (scheduleLink) {
+          scheduleLink.addEventListener('click', function(event) {
+            event.preventDefault();
+            scheduleModal.style.display = 'flex';
+            cargarHorarioSemanal();
+          });
+        }
+        // Cerrar modal de horario
+        if (closeScheduleModal) {
+          closeScheduleModal.addEventListener('click', function() {
+            scheduleModal.style.display = 'none';
+          });
+        }
+
+        // Modal de perfil del alumno
+        const profileModal = document.getElementById('profile-modal');
+        const closeProfileModal = document.getElementById('close-profile-modal');
+        const profileContent = document.getElementById('profile-content');
+        const profileLink = document.getElementById('profile-link');
+
+        async function cargarPerfilAlumno() {
+          const API_URL = 'http://localhost:3000';
+          const accessToken = localStorage.getItem('access_token');
+          if (!accessToken) return;
+          try {
+            const response = await fetch(`${API_URL}/usuarios/perfil-completo`, {
+              headers: { 'Authorization': `Bearer ${accessToken}` }
+            });
+            if (!response.ok) throw new Error('No se pudo obtener el perfil');
+            const perfil = await response.json();
+            mostrarPerfilAlumno(perfil);
+          } catch (err) {
+            profileContent.innerHTML = '<p style="color:red;">No se pudo cargar el perfil.</p>';
+          }
+        }
+
+        function mostrarPerfilAlumno(perfil) {
+          let gruposHtml = '';
+          if (perfil.estaRegistrado && perfil.grupos.length > 0) {
+            gruposHtml = `
+              <div style="margin-top: 20px;">
+                <h3 style="color: #1976d2; margin-bottom: 10px;">Grupos Registrados:</h3>
+                ${perfil.grupos.map(grupo => `
+                  <div style="background: #f5faff; border: 1px solid #e0e7ef; border-radius: 8px; padding: 12px; margin-bottom: 8px;">
+                    <strong style="color: #1976d2;">${grupo.grupoNombre}</strong>
+                  </div>
+                `).join('')}
+              </div>
+            `;
+          } else {
+            gruposHtml = `
+              <div style="margin-top: 20px;">
+                <div style="background: #fff3e0; border: 1px solid #ffcc80; border-radius: 8px; padding: 15px; text-align: center;">
+                  <i class="fas fa-info-circle" style="color: #ff9800; margin-right: 8px;"></i>
+                  <span style="color: #e65100;">No estás registrado a ninguna clase</span>
+                </div>
+              </div>
+            `;
+          }
+
+          profileContent.innerHTML = `
+            <div style="text-align: center; margin-bottom: 20px;">
+              <div style="width: 80px; height: 80px; background: linear-gradient(135deg, #1976d2, #42a5f5); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 15px;">
+                <i class="fas fa-user" style="color: white; font-size: 2em;"></i>
+              </div>
+              <h3 style="color: #1976d2; margin: 0;">${perfil.nombreCompleto}</h3>
+              <p style="color: #666; margin: 5px 0;">${perfil.correo}</p>
+              <span style="background: #e3f2fd; color: #1976d2; padding: 4px 12px; border-radius: 20px; font-size: 0.9em; font-weight: 600;">${perfil.rol}</span>
+            </div>
+            ${gruposHtml}
+          `;
+        }
+
+        // Abrir modal al hacer clic en el ícono de perfil
+        if (profileLink) {
+          profileLink.addEventListener('click', function(event) {
+            event.preventDefault();
+            profileModal.style.display = 'flex';
+            cargarPerfilAlumno();
+          });
+        }
+        // Cerrar modal de perfil
+        if (closeProfileModal) {
+          closeProfileModal.addEventListener('click', function() {
+            profileModal.style.display = 'none';
+          });
+        }
+      });
+    </script>
+
+  </body>
+</html>
+<!-- Estructura del Modal para Agregar Clase -->
+<div id="add-class-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0, 0, 0, 0.5); z-index: 1000; justify-content: center; align-items: center;">
+    <div style="background-color: white; padding: 20px; border-radius: 8px; max-width: 400px; width: 90%; text-align: center;">
+        <h2>Agregar Clase</h2>
+        <p>Ingresa el código de la clase proporcionado por tu docente.</p>
+        <input type="text" id="class-code-input" placeholder="Código de clase" style="margin: 15px 0; padding: 10px; width: calc(100% - 22px); border: 1px solid #ccc; border-radius: 4px;">
+        <button id="submit-class-code" style="background-color: #007bff; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer;">Unirse a Clase</button>
+        <button id="close-modal" style="background-color: #ccc; color: black; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; margin-top: 10px;">Cancelar</button>
+    </div>
+</div>
+
+<!-- Modal de eventos/buzón -->
+<div id="eventos-modal" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(30,40,80,0.25); z-index:2000; justify-content:center; align-items:center;">
+  <div style="background:#fff; border-radius:18px; max-width:600px; width:95vw; max-height:90vh; overflow-y:auto; box-shadow:0 8px 32px rgba(25,118,210,0.18); padding:32px 24px 24px 24px; position:relative;">
+    <button id="close-eventos-modal" style="position:absolute; top:18px; right:18px; background:none; border:none; font-size:1.7em; color:#1976d2; cursor:pointer;"><i class="fas fa-times"></i></button>
+    <h2 style="color:#1976d2; margin-bottom:18px; text-align:center;">Buzón de eventos</h2>
+    <div id="eventos-list"></div>
+  </div>
+</div>
+
+<!-- Modal de horario semanal -->
+<div id="schedule-modal" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(30,40,80,0.25); z-index:2000; justify-content:center; align-items:center;">
+  <div style="background:#fff; border-radius:18px; max-width:90vw; width:1200px; max-height:90vh; overflow-y:auto; box-shadow:0 8px 32px rgba(25,118,210,0.18); padding:32px 24px 24px 24px; position:relative;">
+    <button id="close-schedule-modal" style="position:absolute; top:18px; right:18px; background:none; border:none; font-size:1.7em; color:#1976d2; cursor:pointer;"><i class="fas fa-times"></i></button>
+    <h2 style="color:#1976d2; margin-bottom:18px; text-align:center;">Horario Semanal</h2>
+    <div id="schedule-content"></div>
+  </div>
+</div>
+
+<!-- Modal de perfil del alumno -->
+<div id="profile-modal" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(30,40,80,0.25); z-index:2000; justify-content:center; align-items:center;">
+  <div style="background:#fff; border-radius:18px; max-width:500px; width:95vw; max-height:90vh; overflow-y:auto; box-shadow:0 8px 32px rgba(25,118,210,0.18); padding:32px 24px 24px 24px; position:relative;">
+    <button id="close-profile-modal" style="position:absolute; top:18px; right:18px; background:none; border:none; font-size:1.7em; color:#1976d2; cursor:pointer;"><i class="fas fa-times"></i></button>
+    <h2 style="color:#1976d2; margin-bottom:18px; text-align:center;">Mi Perfil</h2>
+    <div id="profile-content"></div>
+  </div>
+</div>
+
