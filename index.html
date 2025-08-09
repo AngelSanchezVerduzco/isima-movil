@@ -6,7 +6,7 @@
 
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self' data: https://isima-api-production.up.railway.app http://localhost:8000 'unsafe-eval' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; media-src *; img-src 'self' data: content:;"
+      content="default-src 'self' data: 'unsafe-eval' 'unsafe-inline'; connect-src 'self' https://isima-api-production.up.railway.app; style-src 'self' 'unsafe-inline'; media-src *; img-src 'self' data: content:;"
     />
     <meta name="format-detection" content="telephone=no" />
     <meta name="msapplication-tap-highlight" content="no" />
@@ -424,7 +424,7 @@
         const profileLink = document.getElementById('profile-link');
 
         async function cargarPerfilAlumno() {
-          const API_URL = 'http://localhost:3000';
+          const API_URL = 'https://isima-api-production.up.railway.app';
           const accessToken = localStorage.getItem('access_token');
           if (!accessToken) return;
           try {
